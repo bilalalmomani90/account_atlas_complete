@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-const _uuid = Uuid();
+/// Public on purpose: Drift copies the clientDefault expression into the generated
+/// part file, which cannot see private (underscore) names of this library.
+String newId() => const Uuid().v7();
 
 /// Sync-ready columns shared by every entity table (spec: sync designed in phase 1).
 mixin SyncColumns on Table {
-  TextColumn get id => text().clientDefault(() => _uuid.v7())();
+  TextColumn get id => text().clientDefault(newId)();
   DateTimeColumn get createdAt => dateTime().clientDefault(DateTime.now)();
   DateTimeColumn get updatedAt => dateTime().clientDefault(DateTime.now)();
   TextColumn get hlc => text().nullable()(); // hybrid logical clock, set by sync engine

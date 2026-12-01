@@ -11,8 +11,11 @@ jobs:
         working-directory: packages/atlas_core
       - run: dart run build_runner build --delete-conflicting-outputs
         working-directory: packages/atlas_core
-      - run: dart analyze --no-fatal-warnings --no-fatal-infos
+      - name: dart analyze (fails on errors only)
         working-directory: packages/atlas_core
+        run: |
+          dart analyze || code=$?
+          if [ "${code:-0}" -ge 3 ]; then exit "$code"; fi
       - run: dart test
         working-directory: packages/atlas_core
   android:
@@ -28,7 +31,12 @@ jobs:
         working-directory: apps/atlas
       - run: python3 ../../tools/configure_android.py
         working-directory: apps/atlas
-      - run: flutter pub get && flutter analyze --no-fatal-warnings --no-fatal-infos && flutter test && flutter build apk --debug
+      - name: flutter analyze (errors only are fatal)
+        working-directory: apps/atlas
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test && flutter build apk --debug
         working-directory: apps/atlas
       - uses: actions/upload-artifact@v4
         with: { name: atlas-debug-apk, path: apps/atlas/build/app/outputs/flutter-apk/app-debug.apk }

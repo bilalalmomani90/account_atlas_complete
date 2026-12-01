@@ -391,7 +391,8 @@ extension AtlasImport on AtlasRepo {
         await db.customInsert(
             'INSERT INTO ${it.table} (${keys.join(', ')}) VALUES (${keys.map((_) => '?').join(', ')})',
             variables: [for (final k in keys) Variable<Object>(row[k])], updates: {info});
-        (known[it.table] ??= {}).add(it.id);
+        await exists(it.table, it.id); // load the table's existing ids first, or the set would hold only new rows
+        known[it.table]!.add(it.id);
         await logEvent(entity, it.id, 'create', after: await rowOf(entity, it.id), batch: res.batchId);
         res.added++;
       }

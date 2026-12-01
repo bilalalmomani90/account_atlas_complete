@@ -11,11 +11,11 @@ jobs:
         working-directory: packages/atlas_core
       - run: dart run build_runner build --delete-conflicting-outputs
         working-directory: packages/atlas_core
-      - name: dart analyze (fails on errors only)
-        working-directory: packages/atlas_core
+      - name: dart analyze (fails on errors only; warnings and infos stay visible in the log)
         run: |
           dart analyze || code=$?
           if [ "${code:-0}" -ge 3 ]; then exit "$code"; fi
+        working-directory: packages/atlas_core
       - run: dart test
         working-directory: packages/atlas_core
   android:

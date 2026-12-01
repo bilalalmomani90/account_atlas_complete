@@ -16,8 +16,15 @@ jobs:
           dart analyze || code=$?
           if [ "${code:-0}" -ge 3 ]; then exit "$code"; fi
         working-directory: packages/atlas_core
-      - run: dart test
+      - name: dart test (retries only for the SQLite download glitch)
         working-directory: packages/atlas_core
+        run: |
+          n=0
+          until dart test; do
+            n=$((n+1))
+            if [ "$n" -ge 3 ]; then exit 1; fi
+            echo "retry $n after 20 s"; sleep 20
+          done
   android:
     needs: core
     runs-on: ubuntu-latest

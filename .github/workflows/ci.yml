@@ -36,6 +36,9 @@ jobs:
         working-directory: packages/atlas_core
       - run: flutter create --platforms=android,windows . --project-name atlas
         working-directory: apps/atlas
+      - name: remove the sample test that flutter create generates (it targets the demo app)
+        run: rm -f test/widget_test.dart
+        working-directory: apps/atlas
       - run: python3 ../../tools/configure_android.py
         working-directory: apps/atlas
       - name: flutter analyze (errors only are fatal)

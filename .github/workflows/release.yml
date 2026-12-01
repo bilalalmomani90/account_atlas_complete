@@ -28,6 +28,7 @@ jobs:
         working-directory: apps/atlas
         run: |
           flutter create --platforms=android . --project-name atlas
+          rm -f test/widget_test.dart
           python3 ../../tools/configure_android.py
           python3 ../../tools/configure_signing.py
       - name: Write keystore

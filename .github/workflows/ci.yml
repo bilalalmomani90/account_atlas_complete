@@ -53,7 +53,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if ! flutter build apk --debug 2>&1 | tee build.log; then
+          # up to 3 attempts: the SQLite build hook downloads a binary from GitHub, which glitches now and then
+          ok=0
+          for i in 1 2 3; do
+            if flutter build apk --debug 2>&1 | tee build.log; then ok=1; break; fi
+            echo "attempt $i failed"; sleep 20
+          done
+          if [ "$ok" != 1 ]; then
             echo "=== FAILURE DETAILS ==="
             grep -n -B2 -A25 "What went wrong" build.log | head -120
             exit 1

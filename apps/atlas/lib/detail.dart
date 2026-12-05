@@ -1,6 +1,8 @@
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'forms.dart';
+import 'attachments_ui.dart';
+import 'custom_fields_ui.dart';
 import 'strings.dart';
 
 class Sec {
@@ -108,6 +110,8 @@ class EntityPage extends StatelessWidget {
         if (subtitle != null) Padding(padding: const EdgeInsets.all(8), child: Text(subtitle!)),
         if (header != null) header!,
         for (final sec in [...sections, notes]) _SecView(sec),
+        CustomFieldsSection(repo: repo, entity: entity, id: id),
+        AttachmentsSection(repo: repo, entity: entity, id: id),
       ]),
     );
   }

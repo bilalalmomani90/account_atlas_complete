@@ -9,5 +9,7 @@ export 'src/importer.dart';
 export 'src/dedupe.dart';
 export 'src/integrations.dart';
 export 'src/audit.dart';
+export 'src/attachments.dart';
+export 'src/custom_fields.dart';
 export 'src/secure_backup.dart';
 export 'src/sync_folder.dart';

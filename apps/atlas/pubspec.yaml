@@ -20,5 +20,11 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+# Build hooks read user_defines from the app (root) pubspec, not from dependencies:
+# without this the app would bundle plain SQLite and could not encrypt the database.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
 flutter:
   uses-material-design: true

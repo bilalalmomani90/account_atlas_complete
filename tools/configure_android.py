@@ -8,6 +8,9 @@ s = f.read_text(); orig = s
 s = re.sub(r'targetSdk(Version)?\s*=?\s*flutter\.targetSdkVersion', 'targetSdk = 36', s)
 s = re.sub(r'compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 36', s)
 if s == orig: sys.exit('no target/compile SDK pattern matched: patch manually')
+# Android 7.0+ (API 24): needed by the secure-storage plugin family and covers nearly all devices.
+# Best effort: if the template already pins minSdk differently nothing is changed.
+s = re.sub(r'minSdk(Version)?\s*=?\s*flutter\.minSdkVersion', 'minSdk = 24', s)
 f.write_text(s); print('patched', f)
 
 # Plugin modules (file_picker, ...) may be compiled against an older API than their own

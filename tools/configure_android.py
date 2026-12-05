@@ -23,11 +23,6 @@ if rk.exists():
             configure<com.android.build.gradle.BaseExtension> { compileSdkVersion(36) }
         }
     }
-    // Fallback: some plugin modules still fail the AAR metadata check after the bump above.
-    // The check only validates minimum compileSdk/AGP versions of library modules; the app
-    // module itself still compiles against 36.
-    tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") && project.name != "app" }
-        .configureEach { enabled = false }
 }
 
 '''
@@ -36,8 +31,6 @@ elif rg.exists():
     afterEvaluate { p ->
         if (p.hasProperty('android')) { p.android { compileSdkVersion 36 } }
     }
-    tasks.matching { it.name.startsWith('check') && it.name.endsWith('AarMetadata') && project.name != 'app' }
-        .configureEach { enabled = false }
 }
 
 '''

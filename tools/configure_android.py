@@ -42,3 +42,30 @@ else:
 body = tgt.read_text()
 if 'compileSdkVersion(36)' not in body and 'compileSdkVersion 36' not in body:
     tgt.write_text(snippet + body); print('patched', tgt)
+
+
+# Manifest: the main template has NO INTERNET permission (only debug/profile get it), so a
+# release APK could not reach GitHub/Supabase/Firebase. Also: CAMERA (QR scan), cleartext HTTP
+# (direct same-network sync talks to http://192.168.x.x), and https/http VIEW queries (open links).
+mf = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+if not mf.exists():
+    sys.exit('no AndroidManifest.xml found')
+m = mf.read_text()
+perms = ''
+for p in ('INTERNET', 'CAMERA'):
+    if 'android.permission.%s' % p not in m:
+        perms += '    <uses-permission android:name="android.permission.%s"/>\n' % p
+if perms:
+    m, n = re.subn(r'(<manifest[^>]*>\s*\n)', lambda x: x.group(1) + perms, m, count=1)
+    if n != 1: sys.exit('manifest tag not found')
+if 'usesCleartextTraffic' not in m:
+    m, n = re.subn(r'<application', '<application android:usesCleartextTraffic="true"', m, count=1)
+    if n != 1: sys.exit('application tag not found')
+q = ('        <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/></intent>\n'
+     '        <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="http"/></intent>\n')
+if 'android:scheme="https"' not in m:
+    if '</queries>' in m:
+        m = m.replace('</queries>', q + '    </queries>', 1)
+    else:
+        m = m.replace('<application', '<queries>\n' + q + '    </queries>\n    <application', 1)
+mf.write_text(m); print('patched', mf)

@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'integrations_page.dart';
 import 'io_helpers.dart';
+import 'lan_ui.dart';
 import 'help.dart';
 import 'strings.dart';
 
@@ -95,6 +96,34 @@ class _SyncPageState extends State<SyncPage> {
     }
   }
 
+  FolderSync get _lan => FolderSync(widget.repo, deviceId: device!, iterations: 20000);
+
+  void _lanResult(SyncReport r) {
+    final s = S.of(context);
+    setState(() => last = r);
+    _snack(s.t('sy_done'));
+    _sync.conflicts().then((c) { if (mounted) setState(() => conflicts = c); });
+  }
+
+  Future<void> _lanHost() async {
+    final r = await showHostDialog(context, _lan);
+    if (r != null && mounted) _lanResult(r);
+  }
+
+  Future<void> _lanJoin({required bool scan}) async {
+    final s = S.of(context);
+    final inv = scan ? await scanInvite(context) : await askInvite(context);
+    if (inv == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      _lanResult(await lanConnect(_lan, inv));
+    } catch (_) {
+      _snack(s.t('lan_err'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _exportFile() async {
     final s = S.of(context);
     if (pw == null) { _snack(s.t('sy_needPw')); return; }
@@ -136,6 +165,18 @@ class _SyncPageState extends State<SyncPage> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(s.t('sy_intro'), style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 8),
+      Text(s.t('lan_title'), style: Theme.of(context).textTheme.titleMedium),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(s.t('lan_note'), style: Theme.of(context).textTheme.bodySmall)),
+      Explained(topic: 'lan_show', child: FilledButton.icon(
+          onPressed: busy ? null : _lanHost, icon: const Icon(Icons.qr_code), label: Text(s.t('lan_show')))),
+      const SizedBox(height: 8),
+      if (canScanQr)
+        Explained(topic: 'lan_scan', child: FilledButton.icon(
+            onPressed: busy ? null : () => _lanJoin(scan: true), icon: const Icon(Icons.qr_code_scanner), label: Text(s.t('lan_scan')))),
+      const SizedBox(height: 8),
+      Explained(topic: 'lan_manual', child: OutlinedButton.icon(
+          onPressed: busy ? null : () => _lanJoin(scan: false), icon: const Icon(Icons.keyboard), label: Text(s.t('lan_manual')))),
+      const Divider(height: 32),
       Explained(topic: 'sy_folder', child: Card(child: ListTile(leading: const Icon(Icons.folder_shared), title: Text(s.t('sy_folder')),
           subtitle: Text(dir ?? s.t('sy_none')), trailing: TextButton(onPressed: _pickDir, child: Text(s.t('sy_choose')))))),
       Explained(topic: 'sy_password', child: Card(child: ListTile(leading: const Icon(Icons.key), title: Text(s.t('sy_password')),

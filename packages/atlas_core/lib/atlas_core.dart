@@ -15,3 +15,4 @@ export 'src/attachments.dart';
 export 'src/custom_fields.dart';
 export 'src/secure_backup.dart';
 export 'src/sync_folder.dart';
+export 'src/lan_sync.dart';

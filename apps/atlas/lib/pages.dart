@@ -7,6 +7,7 @@ import 'forms.dart';
 import 'graph_page.dart';
 import 'search_page.dart';
 import 'integrations_page.dart';
+import 'overview_ui.dart';
 import 'audit_page.dart';
 import 'security.dart';
 import 'help.dart';
@@ -39,10 +40,10 @@ class _ShellState extends State<Shell> {
     switch (index) {
       case 0: return DashboardPage(repo: r);
       case 1: return l<Platform>(r.watchPlatforms(), 'platform', (x) => x.id, (x) => ListTile(title: Text(x.name), subtitle: x.baseUrl == null ? null : Text(x.baseUrl!)));
-      case 2: return l<Account>(r.watchAccounts(), 'account', (x) => x.id, (x) => ListTile(title: Text(x.displayName), subtitle: x.username == null ? null : Text(x.username!)));
-      case 3: return l<Email>(r.watchEmails(), 'email', (x) => x.id, (x) => ListTile(title: Text(x.address)));
+      case 2: return AccountsPage(repo: r);
+      case 3: return EmailsPage(repo: r);
       case 4: return l<Identity>(r.watchIdentities(), 'identity', (x) => x.id, (x) => ListTile(title: Text(x.name)));
-      case 5: return l<Project>(r.watchProjects(), 'project', (x) => x.id, (x) => ListTile(title: Text(x.name), subtitle: Text(x.status)));
+      case 5: return ProjectsPage(repo: r);
       case 6: return l<Resource>(r.watchResources(), 'resource', (x) => x.id, (x) => ListTile(title: Text(x.name), subtitle: Text(S.of(context).t('t_${x.type}'))));
       case 7: return SearchPage(repo: r);
       case 8: return GraphPage(repo: r);

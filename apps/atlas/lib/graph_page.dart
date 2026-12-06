@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'detail.dart';
@@ -27,6 +28,24 @@ class _GraphPageState extends State<GraphPage> {
   String? _layoutKey;
   AtlasGraph? _sub;
   Map<String, Pt> _pos = {};
+  double _size = 1000;
+  final _tc = TransformationController();
+  Size? _view;
+  bool _needFit = true;
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  void _fit() {
+    final v = _view;
+    if (v == null || v.width <= 0 || v.height <= 0) return;
+    final sc = min(1.0, min(v.width / _size, v.height / _size)).clamp(0.1, 1.0).toDouble();
+    final tx = (v.width - _size * sc) / 2, ty = (v.height - _size * sc) / 2;
+    _tc.value = Matrix4.translationValues(tx, ty, 0) * Matrix4.diagonal3Values(sc, sc, 1);
+  }
 
   @override
   void initState() {
@@ -56,8 +75,10 @@ class _GraphPageState extends State<GraphPage> {
     final key = '$focus|$depth|${(types.toList()..sort()).join(',')}|${g.nodes.length}|${g.edges.length}';
     if (key != _layoutKey) {
       _sub = g.neighborhood(focus!, depth, types: types);
-      _pos = forceLayout(_sub!);
+      _size = max(1000.0, sqrt(_sub!.nodes.length) * 170);
+      _pos = forceLayout(_sub!, size: _size);
       _layoutKey = key;
+      _needFit = true;
     }
     final sub = _sub!;
     final pos = _pos;
@@ -77,10 +98,20 @@ class _GraphPageState extends State<GraphPage> {
             selected: {depth}, onSelectionChanged: (v) => setState(() => depth = v.first),
           ),
           IconButton(tooltip: s.t('reload'), onPressed: _load, icon: const Icon(Icons.refresh)),
+          TextButton.icon(onPressed: _fit, icon: const Icon(Icons.center_focus_strong), label: Text(s.t('center'))),
         ]),
       ),
-      Expanded(child: InteractiveViewer(
-        boundaryMargin: const EdgeInsets.all(300), minScale: 0.3, maxScale: 4,
+      Expanded(child: LayoutBuilder(builder: (context, box) {
+        _view = Size(box.maxWidth, box.maxHeight);
+        if (_needFit) {
+          _needFit = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _fit(); });
+        }
+        return ClipRect(child: InteractiveViewer(
+        transformationController: _tc,
+        constrained: false,
+        panEnabled: true,
+        boundaryMargin: const EdgeInsets.all(double.infinity), minScale: 0.1, maxScale: 4,
         child: GestureDetector(
           onTapUp: (d) {
             String? hit;
@@ -92,11 +123,12 @@ class _GraphPageState extends State<GraphPage> {
             setState(() => selected = hit);
           },
           child: CustomPaint(
-            size: const Size(1000, 1000),
+            size: Size(_size, _size),
             painter: _GraphPainter(sub, pos, focus!, selected, Theme.of(context).colorScheme.onSurface),
           ),
         ),
-      )),
+      ));
+      })),
       if (sel != null) ListTile(
         leading: Icon(Icons.circle, color: _colors[sel.type]),
         title: Text(sel.label), subtitle: Text(s.t(_typeKey[sel.type] ?? 'name')),

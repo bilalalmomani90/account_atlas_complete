@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'attachments_ui.dart';
 import 'custom_fields_ui.dart';
 import 'help.dart';
+import 'overview_ui.dart';
 import 'strings.dart';
 
 class Sec {
@@ -195,6 +196,7 @@ Widget platformPage(AtlasRepo r, Platform x) => Builder(builder: (c) => EntityPa
 
 Widget emailPage(AtlasRepo r, Email x) => Builder(builder: (c) => EntityPage(
     repo: r, entity: 'email', id: x.id, title: x.address,
+    header: _EmailSites(repo: r, emailId: x.id),
     sections: [Sec(S.of(c).t('accounts'), r.emailAccountRels(x.id),
         onOpen: (rel) => openEntity(c, r, 'account', rel.otherId),
         onRemove: (rel) => r.softDelete('account_email', rel.linkId))]));
@@ -326,6 +328,42 @@ Widget resourcePage(AtlasRepo r, Resource x) => Builder(builder: (c) {
       );
     });
 
+
+/// On an email page: every site/account that uses this email, with a button to open the site.
+class _EmailSites extends StatelessWidget {
+  const _EmailSites({required this.repo, required this.emailId});
+  final AtlasRepo repo;
+  final String emailId;
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return StreamBuilder<List<EmailOverview>>(
+      stream: repo.watchEmailOverview(),
+      builder: (c, snap) {
+        final e = (snap.data ?? <EmailOverview>[]).where((x) => x.id == emailId).toList();
+        if (e.isEmpty) return const SizedBox.shrink();
+        final accs = e.first.accounts;
+        return Card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: Text(accs.isEmpty ? s.t('ov_plain_email') : '${s.t('ov_sites_of_email')} (${accs.length})'),
+            ),
+            for (final a in accs)
+              ListTile(
+                dense: true,
+                title: Text('${a.sub} · ${a.label}'),
+                onTap: () => openEntity(c, repo, 'account', a.id),
+                trailing: safeWebUri(a.url ?? '') == null
+                    ? null
+                    : TextButton.icon(icon: const Icon(Icons.open_in_new, size: 18), label: Text(s.t('open_link')), onPressed: () => openWeb(c, a.url)),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
 
 /// Shows the record's links (site / profile / resource URL) with open + copy buttons.
 class _LinkBar extends StatelessWidget {

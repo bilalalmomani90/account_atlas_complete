@@ -2,6 +2,7 @@ export 'src/database.dart';
 export 'src/open.dart';
 export 'src/repositories.dart';
 export 'src/phase2.dart';
+export 'src/overview.dart';
 export 'src/graph.dart';
 export 'src/csv.dart';
 export 'src/exporter.dart';

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'integrations_page.dart';
+import 'help.dart';
 import 'strings.dart';
 
 AttachmentStore? _store;
@@ -69,7 +70,10 @@ class AttachmentsSection extends StatelessWidget {
             ListTile(
               title: Text(s.t('at_title'), style: Theme.of(c).textTheme.titleMedium),
               subtitle: Text(s.t('at_note'), style: Theme.of(c).textTheme.bodySmall),
-              trailing: IconButton(tooltip: s.t('at_add'), icon: const Icon(Icons.attach_file), onPressed: store == null ? null : () => _add(c)),
+              trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                const HelpIcon('attachments'),
+                TextButton.icon(label: Text(s.t('at_add')), icon: const Icon(Icons.attach_file), onPressed: store == null ? null : () => _add(c)),
+              ]),
             ),
             if (store != null)
               StreamBuilder<List<Attachment>>(

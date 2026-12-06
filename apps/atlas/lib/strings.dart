@@ -1,3 +1,4 @@
+import 'help_strings.dart';
 import 'package:flutter/widgets.dart';
 
 class S {
@@ -61,6 +62,7 @@ class S {
       'cf_true': 'نعم', 'cf_false': 'لا', 'cf_clear': 'مسح القيمة', 'cf_invalid': 'قيمة غير صالحة',
       'at_title': 'المرفقات', 'at_add': 'إضافة مرفق', 'at_tooBig': 'الملف أكبر من 20 ميغابايت', 'at_corrupt': 'المرفق تالف أو المفتاح غير صحيح',
       'at_note': 'مشفّرة على هذا الجهاز (حتى 20 ميغابايت). لا تدخل النسخ الاحتياطية ولا المزامنة. اضغط على مرفق لحفظ نسخة منه.',
+      'open_link': 'فتح الرابط', 'link_bad': 'رابط غير صالح للفتح (يُسمح بـ http وhttps فقط)', 'link_failed': 'تعذّر فتح الرابط', 'copied': 'تم النسخ',
       't_repository': 'مستودع', 'integrations': 'التكاملات', 'copy': 'نسخ',
       'i_intro': 'قراءة فقط: يكتشف التطبيق حساباتك ومشاريعك من المصادر الرسمية دون تعديل أي شيء عندك. تُحفظ المفاتيح في مخزن النظام الآمن فقط.',
       'k_github': 'GitHub', 'k_supabase': 'Supabase', 'k_firebase': 'Firebase',
@@ -133,6 +135,7 @@ class S {
       'cf_true': 'Yes', 'cf_false': 'No', 'cf_clear': 'Clear value', 'cf_invalid': 'Invalid value',
       'at_title': 'Attachments', 'at_add': 'Add attachment', 'at_tooBig': 'File is larger than 20 MB', 'at_corrupt': 'Attachment is damaged or the key is wrong',
       'at_note': 'Encrypted on this device (up to 20 MB). Not included in backups or sync. Tap one to save a copy.',
+      'open_link': 'Open link', 'link_bad': 'Link cannot be opened (only http and https are allowed)', 'link_failed': 'Could not open the link', 'copied': 'Copied',
       't_repository': 'Repository', 'integrations': 'Integrations', 'copy': 'Copy',
       'i_intro': 'Read-only: the app discovers your accounts and projects from official sources and never changes anything there. Keys are kept only in the OS secure store.',
       'k_github': 'GitHub', 'k_supabase': 'Supabase', 'k_firebase': 'Firebase',
@@ -153,8 +156,11 @@ class S {
       't_storage': 'Storage', 't_api': 'API', 't_subscription': 'Subscription', 't_custom': 'Custom',
     },
   };
-  static Set<String> keys(String lang) => _m[lang]!.keys.toSet();
-  String t(String k) => _m[locale.languageCode]![k]!;
+  static Set<String> keys(String lang) => {..._m[lang]!.keys, ...helpStrings[lang]!.keys};
+  String t(String k) => _m[locale.languageCode]![k] ?? helpStrings[locale.languageCode]![k] ?? k;
+
+  /// Null when [k] does not exist (used to read numbered help steps until they run out).
+  String? maybe(String k) => _m[locale.languageCode]![k] ?? helpStrings[locale.languageCode]![k];
 }
 
 class _D extends LocalizationsDelegate<S> {

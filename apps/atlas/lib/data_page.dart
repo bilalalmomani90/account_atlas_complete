@@ -1,6 +1,7 @@
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'io_helpers.dart';
+import 'help.dart';
 import 'strings.dart';
 
 String _stamp() => DateTime.now().toIso8601String().split('T').first;
@@ -90,13 +91,13 @@ class _DataPageState extends State<DataPage> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Explained(topic: 'exportJson', child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         FilledButton.icon(onPressed: _exportJson, icon: const Icon(Icons.download), label: Text(s.t('exportJson'))),
         const SizedBox(height: 8),
         Text(s.t('exportWarn'), style: Theme.of(context).textTheme.bodySmall),
-      ]))),
-      Card(child: ListTile(leading: const Icon(Icons.enhanced_encryption), title: Text(s.t('bk_enc')), onTap: _exportEncrypted)),
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+      ])))),
+      Explained(topic: 'bk_enc', child: Card(child: ListTile(leading: const Icon(Icons.enhanced_encryption), title: Text(s.t('bk_enc')), onTap: _exportEncrypted))),
+      Explained(topic: 'exportCsv', child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
         Expanded(child: DropdownButtonFormField<String>(
           initialValue: csvEntity,
           items: [for (final e in csvFields.keys) DropdownMenuItem(value: e, child: Text(s.t(e)))],
@@ -104,12 +105,12 @@ class _DataPageState extends State<DataPage> {
         )),
         const SizedBox(width: 12),
         OutlinedButton.icon(onPressed: _exportCsv, icon: const Icon(Icons.table_chart), label: Text(s.t('exportCsv'))),
-      ]))),
-      Card(child: ListTile(leading: const Icon(Icons.upload_file), title: Text(s.t('importFile')), onTap: _import)),
-      Card(child: ListTile(
+      ])))),
+      Explained(topic: 'importFile', child: Card(child: ListTile(leading: const Icon(Icons.upload_file), title: Text(s.t('importFile')), onTap: _import))),
+      Explained(topic: 'findDups', child: Card(child: ListTile(
         leading: const Icon(Icons.content_copy), title: Text(s.t('findDups')),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DuplicatesPage(repo: widget.repo))),
-      )),
+      ))),
     ]);
   }
 }

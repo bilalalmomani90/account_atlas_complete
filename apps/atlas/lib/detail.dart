@@ -1,8 +1,11 @@
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'forms.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'attachments_ui.dart';
 import 'custom_fields_ui.dart';
+import 'help.dart';
 import 'strings.dart';
 
 class Sec {
@@ -96,6 +99,7 @@ class EntityPage extends StatelessWidget {
         onRemove: (r) => repo.softDelete('note', r.linkId));
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: [
+        const HelpIcon('entity'),
         if (editSpec.containsKey(entity))
           IconButton(
               tooltip: s.t('edit'),
@@ -107,9 +111,11 @@ class EntityPage extends StatelessWidget {
         IconButton(tooltip: s.t('delete'), icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context)),
       ]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
+        const StepsCard(topic: 'entity'),
         if (subtitle != null) Padding(padding: const EdgeInsets.all(8), child: Text(subtitle!)),
         if (header != null) header!,
         for (final sec in [...sections, notes]) _SecView(sec),
+        _LinkBar(repo: repo, entity: entity, id: id),
         CustomFieldsSection(repo: repo, entity: entity, id: id),
         AttachmentsSection(repo: repo, entity: entity, id: id),
       ]),
@@ -125,7 +131,12 @@ class _SecView extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ListTile(
             title: Text(sec.title, style: Theme.of(context).textTheme.titleMedium),
-            trailing: sec.onAdd == null ? null : IconButton(icon: const Icon(Icons.add), onPressed: sec.onAdd),
+            subtitle: Text(S.of(context).t('sec_hint'), style: Theme.of(context).textTheme.bodySmall),
+            trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const HelpIcon('section'),
+              if (sec.onAdd != null)
+                TextButton.icon(icon: const Icon(Icons.add), label: Text(S.of(context).t('add')), onPressed: sec.onAdd),
+            ]),
           ),
           StreamBuilder<List<RelRow>>(
             stream: sec.items,
@@ -135,7 +146,7 @@ class _SecView extends StatelessWidget {
                   title: Text(r.label), subtitle: r.sub == null ? null : Text(r.sub!),
                   onTap: sec.onOpen == null ? null : () => sec.onOpen!(r),
                   trailing: sec.onRemove == null ? null
-                      : IconButton(icon: const Icon(Icons.link_off), onPressed: () => sec.onRemove!(r)),
+                      : IconButton(tooltip: S.of(context).t('unlink'), icon: const Icon(Icons.link_off), onPressed: () => sec.onRemove!(r)),
                 ),
             ]),
           ),
@@ -314,3 +325,61 @@ Widget resourcePage(AtlasRepo r, Resource x) => Builder(builder: (c) {
         ],
       );
     });
+
+
+/// Shows the record's links (site / profile / resource URL) with open + copy buttons.
+class _LinkBar extends StatelessWidget {
+  const _LinkBar({required this.repo, required this.entity, required this.id});
+  final AtlasRepo repo;
+  final String entity, id;
+  static const _cols = ['base_url', 'profile_url', 'url'];
+
+  Future<void> _open(BuildContext c, Uri u) async {
+    final s = S.of(c);
+    var ok = false;
+    try {
+      ok = await launchUrl(u, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s.t('link_failed'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return FutureBuilder<Map<String, Object?>?>(
+      future: repo.rowOf(entity, id),
+      builder: (c, snap) {
+        final row = snap.data;
+        if (row == null) return const SizedBox.shrink();
+        final links = [for (final k in _cols) if ((row[k] ?? '').toString().trim().isNotEmpty) (row[k] as Object).toString().trim()];
+        if (links.isEmpty) return const SizedBox.shrink();
+        return Card(
+          child: Column(children: [
+            for (final l in links)
+              Builder(builder: (c) {
+                final u = safeWebUri(l);
+                return ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.link),
+                  title: Text(l, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: u == null ? Text(s.t('link_bad')) : null,
+                  onTap: u == null ? null : () => _open(c, u),
+                  trailing: Wrap(children: [
+                    if (u != null)
+                      IconButton(tooltip: s.t('open_link'), icon: const Icon(Icons.open_in_new), onPressed: () => _open(c, u)),
+                    IconButton(
+                        tooltip: s.t('copy'),
+                        icon: const Icon(Icons.copy, size: 20),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: l));
+                          if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s.t('copied'))));
+                        }),
+                  ]),
+                );
+              }),
+          ]),
+        );
+      },
+    );
+  }
+}

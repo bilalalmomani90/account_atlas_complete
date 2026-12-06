@@ -1,5 +1,6 @@
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
+import 'help.dart';
 import 'strings.dart';
 
 /// User-defined fields of one record. Definitions are per entity type; values per record.
@@ -121,7 +122,10 @@ class CustomFieldsSection extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ListTile(
               title: Text(s.t('cf_title'), style: Theme.of(c).textTheme.titleMedium),
-              trailing: IconButton(tooltip: s.t('cf_add'), icon: const Icon(Icons.add), onPressed: () => _add(c)),
+              trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                const HelpIcon('customFields'),
+                TextButton.icon(label: Text(s.t('cf_add')), icon: const Icon(Icons.add), onPressed: () => _add(c)),
+              ]),
             ),
             for (final f in rows)
               ListTile(

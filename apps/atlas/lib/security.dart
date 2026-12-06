@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'integrations_page.dart';
+import 'help.dart';
 import 'strings.dart';
 
 const _store = SecureSecretStore();
@@ -192,7 +193,7 @@ class _SecurityPageState extends State<SecurityPage> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Card(
+      Explained(topic: 'lock', child: Card(
           child: ListTile(
         leading: Icon(hasPin == true ? Icons.lock : Icons.lock_open),
         title: Text(s.t('lk_title')),
@@ -203,7 +204,7 @@ class _SecurityPageState extends State<SecurityPage> {
                 TextButton(onPressed: _set, child: Text(hasPin! ? s.t('lk_change') : s.t('lk_enable'))),
                 if (hasPin!) TextButton(onPressed: _remove, child: Text(s.t('lk_disable'))),
               ]),
-      )),
+      ))),
       Padding(padding: const EdgeInsets.all(8), child: Text(s.t('lk_note'), style: Theme.of(context).textTheme.bodySmall)),
     ]);
   }

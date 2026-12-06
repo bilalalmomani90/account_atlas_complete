@@ -3,6 +3,7 @@ import 'package:atlas_core/atlas_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'integrations_page.dart';
+import 'help.dart';
 import 'strings.dart';
 
 const _store = SecureSecretStore();
@@ -101,15 +102,15 @@ class _SyncPageState extends State<SyncPage> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text(s.t('sy_intro'), style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 8),
-      Card(child: ListTile(leading: const Icon(Icons.folder_shared), title: Text(s.t('sy_folder')),
-          subtitle: Text(dir ?? s.t('sy_none')), trailing: TextButton(onPressed: _pickDir, child: Text(s.t('sy_choose'))))),
-      Card(child: ListTile(leading: const Icon(Icons.key), title: Text(s.t('sy_password')),
-          subtitle: Text(pw == null ? s.t('sy_none') : '••••••••'), trailing: TextButton(onPressed: _setPw, child: Text(s.t('sy_set'))))),
+      Explained(topic: 'sy_folder', child: Card(child: ListTile(leading: const Icon(Icons.folder_shared), title: Text(s.t('sy_folder')),
+          subtitle: Text(dir ?? s.t('sy_none')), trailing: TextButton(onPressed: _pickDir, child: Text(s.t('sy_choose')))))),
+      Explained(topic: 'sy_password', child: Card(child: ListTile(leading: const Icon(Icons.key), title: Text(s.t('sy_password')),
+          subtitle: Text(pw == null ? s.t('sy_none') : '••••••••'), trailing: TextButton(onPressed: _setPw, child: Text(s.t('sy_set')))))),
       const SizedBox(height: 8),
-      FilledButton.icon(
+      Explained(topic: 'sy_now', child: FilledButton.icon(
           onPressed: ready && !busy ? _run : null,
           icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync),
-          label: Text(s.t('sy_now'))),
+          label: Text(s.t('sy_now')))),
       if (last != null) Padding(padding: const EdgeInsets.all(8), child: Text(
           '+${last!.inserted}  ~${last!.updated}  ⚡${last!.conflicts}  ${s.t('skipped')} ${last!.skipped}')),
       const Divider(height: 32),

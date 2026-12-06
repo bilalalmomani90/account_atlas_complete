@@ -9,6 +9,7 @@ import 'search_page.dart';
 import 'integrations_page.dart';
 import 'audit_page.dart';
 import 'security.dart';
+import 'help.dart';
 import 'strings.dart';
 import 'sync_page.dart';
 
@@ -110,8 +111,9 @@ class _ShellState extends State<Shell> {
     final nav = [for (var i = 0; i < _keys.length; i++) (s.t(_keys[i]), _icons[i])];
     return Scaffold(
       appBar: AppBar(title: Text(s.t(_keys[index])), actions: [
+        HelpIcon(_keys[index]),
         TextButton(onPressed: widget.onLang, child: Text(s.t('lang'))),
-        IconButton(tooltip: s.t('theme'), onPressed: widget.onTheme, icon: const Icon(Icons.brightness_6)),
+        TextButton.icon(onPressed: widget.onTheme, icon: const Icon(Icons.brightness_6), label: Text(s.t('theme'))),
       ]),
       drawer: wide ? null : Drawer(child: ListView(children: [
         for (var i = 0; i < nav.length; i++)
@@ -124,9 +126,17 @@ class _ShellState extends State<Shell> {
           onDestinationSelected: (i) => setState(() => index = i),
           destinations: [for (final n in nav) NavigationRailDestination(icon: Icon(n.$2), label: Text(n.$1))],
         ))),
-        Expanded(child: _page()),
+        Expanded(child: Column(children: [
+          StepsCard(key: ValueKey(_keys[index]), topic: _keys[index]),
+          Expanded(child: _page()),
+        ])),
       ]),
-      floatingActionButton: _noFab.contains(index) ? null : FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)),
+      floatingActionButton: _noFab.contains(index)
+          ? null
+          : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Card(child: Padding(padding: const EdgeInsets.all(8), child: Text(s.t('fab_${_keys[index]}')))),
+              FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: Text(s.t('add'))),
+            ]),
     );
   }
 }

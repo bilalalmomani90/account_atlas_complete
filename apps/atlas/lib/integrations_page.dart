@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show OrderingTerm, CustomExpression;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'help.dart';
 import 'strings.dart';
 
 /// Tokens go to the OS secure store only; the database keeps a pointer.
@@ -210,7 +211,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     final s = S.of(context);
     final connected = i != null && i.status != 'disconnected';
     final busy = i != null && _busy.contains(i.id);
-    return Card(
+    return Explained(topic: 'i_$kind', child: Card(
       child: ListTile(
         leading: Icon(_icons[kind]),
         title: Text(s.t('k_$kind')),
@@ -221,9 +222,9 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
             ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
             : Wrap(children: [
                 if (connected) ...[
-                  IconButton(tooltip: s.t('i_sync'), icon: const Icon(Icons.sync), onPressed: () => _sync(i.id)),
-                  IconButton(
-                      tooltip: s.t('i_disconnect'),
+                  TextButton.icon(label: Text(s.t('i_sync')), icon: const Icon(Icons.sync), onPressed: () => _sync(i.id)),
+                  TextButton.icon(
+                      label: Text(s.t('i_disconnect')),
                       icon: const Icon(Icons.link_off),
                       onPressed: () async {
                         await widget.service.disconnect(i.id);
@@ -233,7 +234,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                   FilledButton(onPressed: () => _connect(kind), child: Text(s.t('i_connect'))),
               ]),
       ),
-    );
+    ));
   }
 }
 

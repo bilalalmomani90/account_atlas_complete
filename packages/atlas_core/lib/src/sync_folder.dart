@@ -85,6 +85,38 @@ class FolderSync {
 
   Future<String> _snapshot() => repo.exportJson();
 
+  /// File-based exchange (works on Android where a raw shared folder is not writable):
+  /// this device's encrypted snapshot as text, to save/send anywhere.
+  Future<String> exportEncrypted(String password) async =>
+      encryptText(await _snapshot(), password, iterations: iterations);
+
+  /// Merges encrypted snapshot files received from other devices ([name] -> file text).
+  Future<SyncReport> importEncrypted(Map<String, String> files, String password) async {
+    final started = DateTime.now();
+    final since = (await lastSync()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final hist = await db.into(db.syncHistory)
+        .insertReturning(SyncHistoryCompanion.insert(source: 'folder', startedAt: started));
+    final rep = SyncReport();
+    for (final e in files.entries) {
+      try {
+        final plain = await decryptText(e.value.trim(), password);
+        await merge(plain, since, rep);
+        rep.filesRead++;
+      } on BadPassword {
+        rep.problems.add('${e.key}: wrong password');
+      } on FormatException catch (x) {
+        rep.problems.add('${e.key}: ${x.message}');
+      }
+    }
+    final ok = rep.problems.isEmpty;
+    await (db.update(db.syncHistory)..where((t) => t.id.equals(hist.id))).write(SyncHistoryCompanion(
+        finishedAt: Value(DateTime.now()),
+        result: Value(ok ? 'ok' : 'partial'),
+        counts: Value(jsonEncode(rep.toJson())),
+        error: Value(ok ? null : rep.problems.join('; '))));
+    return rep;
+  }
+
   static String _canon(Map<String, Object?> r) {
     final k = r.keys.toList()..sort();
     return jsonEncode([for (final x in k) [x, r[x]]]);

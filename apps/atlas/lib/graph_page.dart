@@ -112,7 +112,7 @@ class _GraphPageState extends State<GraphPage> {
         constrained: false,
         panEnabled: true,
         boundaryMargin: const EdgeInsets.all(double.infinity), minScale: 0.1, maxScale: 4,
-        child: GestureDetector(
+        child: SizedBox(width: _size, height: _size, child: GestureDetector(
           onTapUp: (d) {
             String? hit;
             var best = 28.0;
@@ -126,7 +126,7 @@ class _GraphPageState extends State<GraphPage> {
             size: Size(_size, _size),
             painter: _GraphPainter(sub, pos, focus!, selected, Theme.of(context).colorScheme.onSurface),
           ),
-        ),
+        )),
       ));
       })),
       if (sel != null) ListTile(

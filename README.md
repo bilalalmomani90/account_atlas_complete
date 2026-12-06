@@ -65,5 +65,6 @@
 - **مرفقات** (`attachments.dart`): ملفات حتى 20 ميغابايت مشفّرة على الجهاز (AES-256-GCM، المعرّف مربوط كـ AAD) بمفتاح منفصل في مخزن النظام الآمن؛ اسم الملف يُنقّى من المسارات؛ التحقق بـ SHA-256 عند القراءة؛ الحذف ناعم وقابل للتراجع. **حدود موثّقة**: لا تدخل النسخ الاحتياطية ولا المزامنة (البيانات الوصفية فقط)؛ فقدان مفتاح المرفقات (إعادة تثبيت) يعني فقدان محتوى المرفقات؛ ولا فتح مباشر بتطبيق خارجي (حفظ نسخة فقط). غير متحقق: معامل `bytes` في `FilePicker.saveFile` على Android/Windows.
 - **أمان قاعدة البيانات**: فحص حقيقي لوجود مكتبة التشفير (بدل assert)، واختبار `security_test.dart` يثبت أن الملف غير مقروء بـ SQLite عادية.
 
-## Organised overview (v17)
+## Organised overview (v17–v18)
 Accounts are grouped under each platform with a count; each account card shows its emails, identity and its sub items (projects and managed resources). Emails list the accounts that use them (plain emails are labelled). Projects show main (platform › account) and sub (hosting/database + address). The relations map pans freely in all directions with a Center button.
+v18: file-based sync (export/merge an encrypted `.atlas-sync` file) works on Android where a shared folder cannot be written; GitHub discovery now lists owner, collaborator and organisation repositories; graph child has an explicit size so nothing is clipped.

@@ -3,6 +3,7 @@ import 'package:atlas_core/atlas_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'integrations_page.dart';
+import 'io_helpers.dart';
 import 'help.dart';
 import 'strings.dart';
 
@@ -86,7 +87,40 @@ class _SyncPageState extends State<SyncPage> {
       conflicts = await _sync.conflicts();
       _snack(r.problems.isEmpty ? s.t('sy_done') : r.problems.join('\n'));
     } on FileSystemException {
-      _snack(s.t('sy_folderErr'));
+      _snack('${s.t('sy_folderErr')}\n${s.t('sy_useFile')}');
+    } catch (_) {
+      _snack(s.t('sy_failed'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _exportFile() async {
+    final s = S.of(context);
+    if (pw == null) { _snack(s.t('sy_needPw')); return; }
+    setState(() => busy = true);
+    try {
+      final text = await _sync.exportEncrypted(pw!);
+      final p = await saveTextFile('${device!.substring(0, 8)}.atlas-sync', text);
+      if (p != null) _snack(s.t('sy_saved'));
+    } catch (_) {
+      _snack(s.t('sy_failed'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _mergeFile() async {
+    final s = S.of(context);
+    if (pw == null) { _snack(s.t('sy_needPw')); return; }
+    final f = await pickTextFile();
+    if (f == null) return;
+    setState(() => busy = true);
+    try {
+      final r = await _sync.importEncrypted({f.$1: f.$2}, pw!);
+      last = r;
+      conflicts = await _sync.conflicts();
+      _snack(r.problems.isEmpty ? s.t('sy_done') : r.problems.join('\n'));
     } catch (_) {
       _snack(s.t('sy_failed'));
     } finally {
@@ -111,6 +145,14 @@ class _SyncPageState extends State<SyncPage> {
           onPressed: ready && !busy ? _run : null,
           icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync),
           label: Text(s.t('sy_now')))),
+      const Divider(height: 32),
+      Text(s.t('sy_fileTitle'), style: Theme.of(context).textTheme.titleMedium),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(s.t('sy_fileNote'), style: Theme.of(context).textTheme.bodySmall)),
+      Explained(topic: 'sy_export', child: FilledButton.tonalIcon(
+          onPressed: busy ? null : _exportFile, icon: const Icon(Icons.upload_file), label: Text(s.t('sy_export')))),
+      const SizedBox(height: 8),
+      Explained(topic: 'sy_merge', child: FilledButton.tonalIcon(
+          onPressed: busy ? null : _mergeFile, icon: const Icon(Icons.download), label: Text(s.t('sy_merge')))),
       if (last != null) Padding(padding: const EdgeInsets.all(8), child: Text(
           '+${last!.inserted}  ~${last!.updated}  ⚡${last!.conflicts}  ${s.t('skipped')} ${last!.skipped}')),
       const Divider(height: 32),

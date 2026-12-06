@@ -67,6 +67,19 @@ void main() {
       return (r, FolderSync(r, deviceId: FolderSync.newDeviceId(), iterations: it));
     }
 
+    test('file exchange (no shared folder): A -> B, wrong password reported', () async {
+      final (a, sa) = await device();
+      final (b, sb) = await device();
+      await a.addPlatform('GitHub');
+      final text = await sa.exportEncrypted('pw');
+      expect(text.contains('GitHub'), isFalse);
+      final bad = await sb.importEncrypted({'a.atlas-sync': text}, 'wrong');
+      expect(bad.problems, isNotEmpty);
+      final ok = await sb.importEncrypted({'a.atlas-sync': text}, 'pw');
+      expect(ok.inserted, 1);
+      expect(ok.problems, isEmpty);
+    });
+
     test('A -> B propagation, idempotent, tombstones travel, converge', () async {
       final (a, sa) = await device();
       final (b, sb) = await device();

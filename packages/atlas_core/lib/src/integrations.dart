@@ -236,7 +236,7 @@ class GithubProvider implements DiscoveryProvider {
     final repos = <DiscoveredResource>[];
     for (var page = 1; page <= 50; page++) {
       final r = await _get(http,
-          Uri.parse('https://api.github.com/user/repos?per_page=100&page=$page&affiliation=owner&sort=full_name'), _h(token));
+          Uri.parse('https://api.github.com/user/repos?per_page=100&page=$page&affiliation=owner,collaborator,organization_member&sort=full_name'), _h(token));
       if (r.status != 200) throw _fail(r);
       final list = r.json as List;
       for (final m in list) {

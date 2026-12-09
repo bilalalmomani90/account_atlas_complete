@@ -3,6 +3,7 @@ import 'package:atlas_core/atlas_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'integrations_page.dart';
+import 'attachments_ui.dart';
 import 'io_helpers.dart';
 import 'lan_ui.dart';
 import 'help.dart';
@@ -24,7 +25,9 @@ class _SyncPageState extends State<SyncPage> {
   SyncReport? last;
   List<ActivityLogData> conflicts = const [];
 
-  FolderSync get _sync => FolderSync(widget.repo, deviceId: device!);
+  AttachmentStore? _att;
+
+  FolderSync get _sync => FolderSync(widget.repo, deviceId: device!, attachments: _att);
 
   @override
   void initState() {
@@ -36,6 +39,7 @@ class _SyncPageState extends State<SyncPage> {
     dir = await _store.read('sync_dir');
     pw = await _store.read('sync_pw');
     device = await _store.read('sync_device');
+    _att = await openAttachmentStore(widget.repo);
     if (device == null) {
       device = FolderSync.newDeviceId();
       await _store.write('sync_device', device!);
@@ -96,7 +100,7 @@ class _SyncPageState extends State<SyncPage> {
     }
   }
 
-  FolderSync get _lan => FolderSync(widget.repo, deviceId: device!, iterations: 20000);
+  FolderSync get _lan => FolderSync(widget.repo, deviceId: device!, iterations: 20000, attachments: _att);
 
   void _lanResult(SyncReport r) {
     final s = S.of(context);

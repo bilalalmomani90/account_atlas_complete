@@ -1,5 +1,6 @@
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
+import 'attachments_ui.dart';
 import 'io_helpers.dart';
 import 'help.dart';
 import 'strings.dart';
@@ -55,7 +56,7 @@ class _DataPageState extends State<DataPage> {
     final s = S.of(context);
     final pw = await _askPw(s.t('bk_pw'));
     if (pw == null || pw.length < 8 || !mounted) return;
-    final env = await widget.repo.exportEncrypted(pw);
+    final env = await widget.repo.exportEncrypted(pw, attachments: await openAttachmentStore(widget.repo));
     final path = await saveTextFile('account-atlas-${_stamp()}.atlasbak', env);
     if (!mounted || path == null) return;
     // A backup is only a backup once it decrypts and matches the live data.
@@ -73,7 +74,8 @@ class _DataPageState extends State<DataPage> {
         final pw = await _askPw(s.t('bk_askpw'));
         if (pw == null) return;
         final plan = await widget.repo.planEncryptedRestore(f.$2, pw);
-        nav.push(MaterialPageRoute(builder: (_) => ImportPreviewPage(repo: widget.repo, plan: plan)));
+        final files = await widget.repo.encryptedBackupFiles(f.$2, pw);
+        nav.push(MaterialPageRoute(builder: (_) => ImportPreviewPage(repo: widget.repo, plan: plan, files: files)));
       } else if (f.$1.toLowerCase().endsWith('.json')) {
         final plan = await widget.repo.planBackup(f.$2, source: f.$1);
         nav.push(MaterialPageRoute(builder: (_) => ImportPreviewPage(repo: widget.repo, plan: plan)));
@@ -172,9 +174,11 @@ class _CsvMappingPageState extends State<CsvMappingPage> {
 
 // ---------------------------------------------------------------- preview + apply
 class ImportPreviewPage extends StatefulWidget {
-  const ImportPreviewPage({super.key, required this.repo, required this.plan});
+  const ImportPreviewPage({super.key, required this.repo, required this.plan, this.files = const {}});
   final AtlasRepo repo;
   final ImportPlan plan;
+  /// Attachment files stored inside an encrypted backup (restored after the import is applied).
+  final Map files;
   @override
   State<ImportPreviewPage> createState() => _ImportPreviewPageState();
 }
@@ -209,12 +213,17 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     setState(() => busy = true);
     try {
       final res = await widget.repo.applyImport(widget.plan);
+      var restoredFiles = 0;
+      if (widget.files.isNotEmpty) {
+        restoredFiles = await (await openAttachmentStore(widget.repo)).importFiles(widget.files);
+      }
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (c) => AlertDialog(
         title: Text(s.t('done')),
         content: SingleChildScrollView(child: Text(
             '${s.t('added')}: ${res.added}\n${s.t('replaced')}: ${res.replaced}\n${s.t('merged')}: ${res.merged}\n'
             '${s.t('skipped')}: ${res.skipped}\n${s.t('alreadyThere')}: ${res.alreadyThere}'
+            '${restoredFiles == 0 ? '' : '\n${s.t('at_restored')}: $restoredFiles'}'
             '${res.errors.isEmpty ? '' : '\n\n${s.t('errors')}:\n${res.errors.join('\n')}'}')),
         actions: [
           TextButton(onPressed: () async { await widget.repo.undoBatch(res.batchId); if (c.mounted) Navigator.pop(c); },

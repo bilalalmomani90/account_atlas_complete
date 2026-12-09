@@ -56,4 +56,39 @@ void main() {
     expect(() => AttachmentStore(r, dir, [1, 2, 3]), throwsArgumentError);
     expect(dir.listSync(), isEmpty); // nothing left behind by the failed adds
   });
+
+  test('attachment files travel in sync snapshots and encrypted backups, verified and path-safe', () async {
+    final da = AtlasDatabase(openInMemory()), db2 = AtlasDatabase(openInMemory());
+    addTearDown(da.close);
+    addTearDown(db2.close);
+    final ra = AtlasRepo(da), rb = AtlasRepo(db2);
+    final dirB = Directory.systemTemp.createTempSync('atlas_att_b');
+    addTearDown(() => dirB.deleteSync(recursive: true));
+    final sa = AttachmentStore(ra, dir, key);
+    final sb = AttachmentStore(rb, dirB, List<int>.generate(32, (i) => 255 - i)); // different key per device
+    final p = await ra.addPlatform('P');
+    final acc = await ra.addAccount(platformId: p, displayName: 'acc');
+    final bytes = 'CONTRACT'.codeUnits;
+    final id = await sa.add('account', acc, 'c.txt', bytes);
+
+    final fa = FolderSync(ra, deviceId: 'a', iterations: 1000, attachments: sa);
+    final fb = FolderSync(rb, deviceId: 'b', iterations: 1000, attachments: sb);
+    final text = await fa.exportEncrypted('pw');
+    final rep = await fb.importEncrypted({'a': text}, 'pw');
+    expect(rep.attachmentsRestored, 1);
+    expect(await sb.read(id), bytes);
+    // second exchange does not rewrite what already exists
+    expect((await fb.importEncrypted({'a': text}, 'pw')).attachmentsRestored, 0);
+
+    // encrypted backup carries the files, and a tampered file is rejected
+    final env = await ra.exportEncrypted('pw', iterations: 1000, attachments: sa);
+    final files = await ra.encryptedBackupFiles(env, 'pw');
+    expect(files.containsKey(id), isTrue);
+    final dirC = Directory.systemTemp.createTempSync('atlas_att_c');
+    addTearDown(() => dirC.deleteSync(recursive: true));
+    final sc = AttachmentStore(rb, dirC, key);
+    expect(await sc.importFiles({id: 'VEFNUEVSRUQ='}), 0); // wrong content: hash mismatch
+    expect(await sc.importFiles({'../../evil': 'AAAA'}), 0); // bad id
+    expect(await sc.importFiles(files), 1);
+  });
 }

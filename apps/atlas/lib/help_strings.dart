@@ -100,7 +100,7 @@ const helpStrings = <String, Map<String, String>>{
     'hp_attachments_1': 'اضغط أيقونة المشبك 📎.',
     'hp_attachments_2': 'اختر الملف (حتى 20 ميغابايت).',
     'hp_attachments_3': 'يُشفَّر ويُحفظ على هذا الجهاز فقط.',
-    'hp_attachments_4': 'اضغط المرفق لحفظ نسخة منه. لا يدخل النسخ الاحتياطية ولا المزامنة.',
+    'hp_attachments_4': 'اضغط المرفق لحفظ نسخة منه. تدخل المرفقات النسخة الاحتياطية المشفّرة والمزامنة، لا التصدير العادي JSON.',
     'hp_exportJson_c': 'ينشئ ملفاً واحداً بكل بياناتك. غير مشفّر.',
     'hp_exportJson_1': 'اضغط الزر.',
     'hp_exportJson_2': 'اختر مكان حفظ الملف.',
@@ -225,6 +225,7 @@ const helpStrings = <String, Map<String, String>>{
     'hp_lan_manual_1': 'على الجهاز الآخر اضغط «عرض رمز QR».',
     'hp_lan_manual_2': 'هنا اضغط «إدخال الرمز يدوياً».',
     'hp_lan_manual_3': 'الصق الرمز واضغط «حفظ»، وانتظر «اكتملت المزامنة».',
+    'at_restored': 'مرفقات مستعادة',
   },
   'en': {
     'help': 'Help',
@@ -326,7 +327,7 @@ const helpStrings = <String, Map<String, String>>{
     'hp_attachments_1': 'Tap the paperclip icon.',
     'hp_attachments_2': 'Choose the file (up to 20 MB).',
     'hp_attachments_3': 'It is encrypted and kept on this device only.',
-    'hp_attachments_4': 'Tap an attachment to save a copy. It is not included in backups or sync.',
+    'hp_attachments_4': 'Tap an attachment to save a copy. Attachments are included in encrypted backups and sync, not in the plain JSON export.',
     'hp_exportJson_c': 'Creates one file with all your data. Not encrypted.',
     'hp_exportJson_1': 'Press the button.',
     'hp_exportJson_2': 'Choose where to save the file.',
@@ -451,6 +452,7 @@ const helpStrings = <String, Map<String, String>>{
     'hp_lan_manual_1': 'On the other device tap "Show QR code".',
     'hp_lan_manual_2': 'Here tap "Enter code manually".',
     'hp_lan_manual_3': 'Paste the code, tap "Save", and wait for "Sync finished".',
+    'at_restored': 'Attachments restored',
   },
 };
 const helpTopics = ['dashboard', 'platforms', 'accounts', 'emails', 'identities', 'projects', 'resources', 'search', 'graph', 'activity', 'data', 'integrations', 'syncNav', 'security', 'audit', 'entity', 'section', 'customFields', 'attachments', 'exportJson', 'bk_enc', 'exportCsv', 'importFile', 'findDups', 'i_github', 'i_supabase', 'i_firebase', 'sy_folder', 'sy_password', 'sy_now', 'sy_export', 'sy_merge', 'lan_show', 'lan_scan', 'lan_manual', 'lock', 'fab'];

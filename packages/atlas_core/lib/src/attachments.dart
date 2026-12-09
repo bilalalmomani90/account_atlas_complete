@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
@@ -45,13 +46,7 @@ class AttachmentStore {
     if (!entityTables.containsKey(ownerType)) throw ArgumentError('unknown owner type $ownerType');
     if (bytes.length > maxBytes) throw AttachmentTooLarge();
     final id = newId();
-    final algo = AesGcm.with256bits();
-    final box = await algo.encrypt(bytes, secretKey: _key, aad: id.codeUnits);
-    dir.createSync(recursive: true);
-    final path = '$id.enc';
-    final tmp = File('${dir.path}/$path.tmp');
-    await tmp.writeAsBytes(box.concatenation(), flush: true);
-    await tmp.rename('${dir.path}/$path');
+    final path = await _writeEnc(id, bytes);
     try {
       await db.into(db.attachments).insert(AttachmentsCompanion.insert(
           id: Value(id),
@@ -68,6 +63,65 @@ class AttachmentStore {
     }
     await repo.logEvent('attachment', id, 'create', after: await repo.rowOf('attachment', id));
     return id;
+  }
+
+  Future<String> _writeEnc(String id, List<int> bytes) async {
+    final box = await AesGcm.with256bits().encrypt(bytes, secretKey: _key, aad: id.codeUnits);
+    dir.createSync(recursive: true);
+    final path = '$id.enc';
+    final tmp = File('${dir.path}/$path.tmp');
+    await tmp.writeAsBytes(box.concatenation(), flush: true);
+    await tmp.rename('${dir.path}/$path');
+    return path;
+  }
+
+  /// Total raw bytes of files put into one backup/sync snapshot; the rest are skipped.
+  static const maxBundleBytes = 80 * 1024 * 1024;
+
+  /// Plain contents of every live attachment this device holds, id -> base64.
+  /// Only ever placed inside an ENCRYPTED backup or sync snapshot.
+  Future<Map<String, String>> exportFiles() async {
+    final out = <String, String>{};
+    var total = 0;
+    final rows = await (db.select(db.attachments)..where((t) => t.deletedAt.isNull())).get();
+    for (final r in rows) {
+      if (total + r.size > maxBundleBytes) continue;
+      try {
+        final b = await read(r.id);
+        total += b.length;
+        out[r.id] = base64Encode(b);
+      } on AttachmentCorrupt {
+        // file missing here (not received yet): nothing to send for it
+      }
+    }
+    return out;
+  }
+
+  static final _idRe = RegExp(r'^[0-9a-fA-F-]{36}$');
+
+  /// Stores received file contents for attachments whose metadata is already in the database
+  /// and whose file is missing here. Every file is checked against the stored size and SHA-256.
+  /// Returns how many files were restored.
+  Future<int> importFiles(Map files) async {
+    var n = 0;
+    for (final e in files.entries) {
+      final id = e.key, b64 = e.value;
+      if (id is! String || b64 is! String || !_idRe.hasMatch(id)) continue;
+      final row = await (db.select(db.attachments)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null || row.storagePath != '$id.enc') continue;
+      if (File('${dir.path}/${row.storagePath}').existsSync()) continue;
+      List<int> bytes;
+      try {
+        bytes = base64Decode(b64);
+      } on FormatException {
+        continue;
+      }
+      if (bytes.length > maxBytes || bytes.length != row.size) continue;
+      if (row.sha256 == null || _hex((await Sha256().hash(bytes)).bytes) != row.sha256) continue;
+      await _writeEnc(id, bytes);
+      n++;
+    }
+    return n;
   }
 
   Future<List<int>> read(String id) async {

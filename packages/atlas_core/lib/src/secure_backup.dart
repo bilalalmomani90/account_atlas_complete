@@ -5,6 +5,7 @@ import 'package:cryptography/cryptography.dart';
 
 import 'exporter.dart';
 import 'importer.dart';
+import 'attachments.dart';
 import 'repositories.dart';
 
 const encFormat = 'account-atlas-encrypted';
@@ -84,8 +85,18 @@ class BackupCheck {
 
 extension AtlasSecureBackup on AtlasRepo {
   /// Encrypted backup text. Never contains integration tokens (they are not in the DB at all).
-  Future<String> exportEncrypted(String password, {int iterations = defaultKdfIterations}) async =>
-      encryptText(await exportJson(), password, iterations: iterations);
+  /// With [attachments], the attachment files travel inside the (encrypted) backup too.
+  Future<String> exportEncrypted(String password,
+          {int iterations = defaultKdfIterations, AttachmentStore? attachments}) async =>
+      encryptText(await exportJson(files: attachments == null ? null : await attachments.exportFiles()),
+          password, iterations: iterations);
+
+  /// Attachment files stored inside an encrypted backup (id -> base64), empty if none.
+  Future<Map> encryptedBackupFiles(String envelope, String password) async {
+    final m = jsonDecode(await decryptText(envelope, password));
+    final f = m is Map ? m['files'] : null;
+    return f is Map ? f : const {};
+  }
 
   /// Decrypts [envelope] again and compares per-table counts with the live database.
   /// Call right after writing a backup: a backup that was not verified is not a backup.

@@ -21,7 +21,7 @@ extension AtlasExport on AtlasRepo {
 
   /// Full export (tombstones included so ids/relations survive a restore).
   /// Never contains secrets: integrations are not exported at all.
-  Future<String> exportJson() async {
+  Future<String> exportJson({Map<String, String>? files}) async {
     final tables = <String, Object?>{}, counts = <String, int>{};
     for (final t in backupTables) {
       final rows = await dumpTable(t);
@@ -32,6 +32,7 @@ extension AtlasExport on AtlasRepo {
       'format': backupFormat, 'version': backupVersion,
       'schema': db.schemaVersion, 'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'counts': counts, 'tables': tables,
+      if (files != null && files.isNotEmpty) 'files': files,
     });
   }
 

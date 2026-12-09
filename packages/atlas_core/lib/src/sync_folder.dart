@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import 'attachments.dart';
 import 'database.dart';
 import 'exporter.dart';
 import 'phase2.dart';
@@ -11,10 +12,10 @@ import 'repositories.dart';
 import 'secure_backup.dart';
 
 class SyncReport {
-  int inserted = 0, updated = 0, conflicts = 0, skipped = 0, filesRead = 0;
+  int inserted = 0, updated = 0, conflicts = 0, skipped = 0, filesRead = 0, attachmentsRestored = 0;
   final problems = <String>[];
   Map<String, Object?> toJson() => {
-        'inserted': inserted, 'updated': updated, 'conflicts': conflicts, 'skipped': skipped, 'files': filesRead,
+        'inserted': inserted, 'updated': updated, 'conflicts': conflicts, 'skipped': skipped, 'files': filesRead, 'attachments': attachmentsRestored,
       };
 }
 
@@ -26,8 +27,10 @@ const syncExt = '.atlas-sync';
 /// are kept in the activity log for the user to review. Nothing is ever hard-deleted
 /// (tombstones travel as ordinary rows). The activity log and integrations never sync.
 class FolderSync {
-  FolderSync(this.repo, {required this.deviceId, this.iterations = defaultKdfIterations});
+  FolderSync(this.repo, {required this.deviceId, this.iterations = defaultKdfIterations, this.attachments});
   final AtlasRepo repo;
+  /// When set, attachment files are exchanged too (inside the encrypted snapshot).
+  final AttachmentStore? attachments;
   final String deviceId;
   final int iterations;
   AtlasDatabase get db => repo.db;
@@ -83,7 +86,8 @@ class FolderSync {
     }
   }
 
-  Future<String> _snapshot() => repo.exportJson();
+  Future<String> _snapshot() async =>
+      repo.exportJson(files: attachments == null ? null : await attachments!.exportFiles());
 
   /// File-based exchange (works on Android where a raw shared folder is not writable):
   /// this device's encrypted snapshot as text, to save/send anywhere.
@@ -187,6 +191,9 @@ class FolderSync {
       final bad = await db.customSelect('PRAGMA foreign_key_check').get();
       if (bad.isNotEmpty) throw StateError('sync would break relations; rolled back');
     });
+    // File contents arrive after their metadata rows are safely merged.
+    final files = m['files'];
+    if (files is Map && attachments != null) rep.attachmentsRestored += await attachments!.importFiles(files);
   }
 
   Future<bool> _insert(String t, Map<String, Object?> row) async {

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:io' as io;
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'strings.dart';
 
-bool get canScanQr => Platform.isAndroid || Platform.isIOS;
+bool get canScanQr => io.Platform.isAndroid || io.Platform.isIOS;
 
 /// Shows the pairing QR and waits for the other device. Pops with the merge report (or null).
 Future<SyncReport?> showHostDialog(BuildContext context, FolderSync sync) =>

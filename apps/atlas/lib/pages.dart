@@ -8,6 +8,7 @@ import 'graph_page.dart';
 import 'search_page.dart';
 import 'integrations_page.dart';
 import 'overview_ui.dart';
+import 'quick_add_page.dart';
 import 'audit_page.dart';
 import 'security.dart';
 import 'help.dart';
@@ -77,17 +78,9 @@ class _ShellState extends State<Shell> {
         final n = await askOne(c, s.t('name'));
         if (n != null) await r.addPlatform(n);
       case 2:
-        final ps = await r.watchPlatforms().first;
-        if (!c.mounted) return;
-        if (ps.isEmpty) { _snack(s.t('needPlatform')); return; }
-        final res = await askForm(c, s.t('accounts'), [
-          F.pick('platform', s.t('platform'), {for (final p in ps) p.id: p.name}),
-          F.text('name', s.t('name')), F.text('user', s.t('username'), optional: true),
-        ]);
-        if (res != null) await r.addAccount(platformId: res['platform']!, displayName: res['name']!, username: res['user']);
       case 3:
-        final a = await askOne(c, s.t('address'));
-        if (a != null) await r.addEmail(a);
+        // The simple form: an email and the sites under it, in one screen.
+        await Navigator.of(c).push(MaterialPageRoute(builder: (_) => QuickAddPage(repo: r)));
       case 4:
         final n = await askOne(c, s.t('name'));
         if (n != null) await r.addIdentity(n);
@@ -169,6 +162,11 @@ class DashboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return ListView(padding: const EdgeInsets.all(16), children: [
+      Explained(topic: 'quick', child: FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuickAddPage(repo: repo))),
+          icon: const Icon(Icons.add_circle), label: Text(s.t('qa_title')))),
+      const SizedBox(height: 16),
       Wrap(spacing: 8, runSpacing: 8, children: [
         _count(s.t('platforms'), repo.watchPlatforms()),
         _count(s.t('accounts'), repo.watchAccounts()),

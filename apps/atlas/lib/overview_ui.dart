@@ -235,7 +235,8 @@ class _SiteRowState extends State<_SiteRow> {
       future: _pw,
       builder: (c, snap) {
         final pw = snap.data;
-        return InkWell(
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          InkWell(
           onTap: () => openEntity(c, repo, 'account', a.id),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -260,17 +261,43 @@ class _SiteRowState extends State<_SiteRow> {
                     onPressed: () => openWeb(c, a.url)),
               PopupMenuButton<String>(
                 onSelected: (v) {
+                  if (v == 'proj') {
+                    Navigator.of(c).push(MaterialPageRoute(
+                        builder: (_) => AddProjectsPage(repo: repo, accountId: a.id, title: '${a.sub} · ${a.label}')));
+                  }
                   if (v == 'pw') {
                     _setPw(c).then((_) {
                       if (mounted) setState(() => _pw = const SecureSecretStore().read(pwKey(a.id)));
                     });
                   }
                 },
-                itemBuilder: (_) => [PopupMenuItem(value: 'pw', child: Text(pw == null ? s.t('qa_set_pw') : s.t('qa_change_pw')))],
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'proj', child: Text(s.t('qa_add_project_to_site'))),
+                  PopupMenuItem(value: 'pw', child: Text(pw == null ? s.t('qa_set_pw') : s.t('qa_change_pw'))),
+                ],
               ),
             ]),
           ),
-        );
+        ),
+          for (final p in a.children)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 26),
+              child: InkWell(
+                onTap: () => openEntity(c, repo, 'project', p.id),
+                child: Row(children: [
+                  const Icon(Icons.folder_open, size: 16),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(p.label, style: Theme.of(c).textTheme.bodyMedium)),
+                  if (safeWebUri(p.url ?? '') != null)
+                    IconButton(
+                        tooltip: s.t('open_link'),
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => openWeb(c, p.url)),
+                ]),
+              ),
+            ),
+        ]);
       },
     );
   }

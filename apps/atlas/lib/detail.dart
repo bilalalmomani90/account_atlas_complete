@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'forms.dart';
@@ -390,6 +391,19 @@ class _LinkBar extends StatelessWidget {
         final row = snap.data;
         if (row == null) return const SizedBox.shrink();
         final links = [for (final k in _cols) if ((row[k] ?? '').toString().trim().isNotEmpty) (row[k] as Object).toString().trim()];
+        // projects keep their links as a JSON list of {label, url}
+        final raw = row['links'];
+        if (raw is String && raw.isNotEmpty) {
+          try {
+            final v = jsonDecode(raw);
+            if (v is List) {
+              for (final m in v) {
+                final u = m is Map ? m['url'] : (m is String ? m : null);
+                if (u is String && u.trim().isNotEmpty) links.add(u.trim());
+              }
+            }
+          } catch (_) {}
+        }
         if (links.isEmpty) return const SizedBox.shrink();
         return Card(
           child: Column(children: [

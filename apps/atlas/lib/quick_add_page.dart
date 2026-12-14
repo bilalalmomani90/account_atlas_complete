@@ -6,18 +6,81 @@ import 'strings.dart';
 
 String pwKey(String accountId) => 'acct_pw_$accountId';
 
+/// A project (name + its own link) under a site.
+class ProjPair {
+  final name = TextEditingController();
+  final url = TextEditingController();
+  void dispose() {
+    name.dispose();
+    url.dispose();
+  }
+}
+
+/// Editable list of projects; the owner keeps [items] and disposes them.
+class ProjectRowsEditor extends StatefulWidget {
+  const ProjectRowsEditor({super.key, required this.items});
+  final List<ProjPair> items;
+  @override
+  State<ProjectRowsEditor> createState() => _ProjectRowsEditorState();
+}
+
+class _ProjectRowsEditorState extends State<ProjectRowsEditor> {
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var k = 0; k < widget.items.length; k++)
+        Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(8)),
+          child: Column(children: [
+            Row(children: [
+              const Icon(Icons.folder_open, size: 18),
+              const SizedBox(width: 6),
+              Expanded(child: Text('${s.t('qa_project_n')} ${k + 1}', style: Theme.of(context).textTheme.labelLarge)),
+              IconButton(
+                  tooltip: s.t('delete'),
+                  icon: const Icon(Icons.close, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => widget.items.removeAt(k).dispose())),
+            ]),
+            TextField(controller: widget.items[k].name, decoration: InputDecoration(labelText: s.t('qa_project_name'), border: const OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(
+                controller: widget.items[k].url,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(labelText: s.t('qa_project_url'), border: const OutlineInputBorder())),
+          ]),
+        ),
+      TextButton.icon(
+          onPressed: () => setState(() => widget.items.add(ProjPair())),
+          icon: const Icon(Icons.add),
+          label: Text(s.t('qa_add_project'))),
+    ]);
+  }
+}
+
+List<QuickProject> collectProjects(List<ProjPair> items) => [
+      for (final p in items)
+        if (p.name.text.trim().isNotEmpty || p.url.text.trim().isNotEmpty) QuickProject(name: p.name.text, url: p.url.text)
+    ];
+
 class _Row {
   final site = TextEditingController();
   final url = TextEditingController();
-  final purpose = TextEditingController();
+  final projects = <ProjPair>[];
   final user = TextEditingController();
   final pw = TextEditingController();
   final siteNode = FocusNode();
   bool showPw = false;
   void dispose() {
     siteNode.dispose();
-    for (final c in [site, url, purpose, user, pw]) {
+    for (final c in [site, url, user, pw]) {
       c.dispose();
+    }
+    for (final p in projects) {
+      p.dispose();
     }
   }
 }
@@ -95,7 +158,7 @@ class _QuickAddPageState extends State<QuickAddPage> {
 
   Future<void> _save() async {
     final s = S.of(context);
-    final used = rows.where((r) => r.site.text.trim().isNotEmpty || r.url.text.trim().isNotEmpty || r.purpose.text.trim().isNotEmpty).toList();
+    final used = rows.where((r) => r.site.text.trim().isNotEmpty || r.url.text.trim().isNotEmpty || r.projects.isNotEmpty).toList();
     setState(() => busy = true);
     try {
       final entries = [
@@ -103,8 +166,8 @@ class _QuickAddPageState extends State<QuickAddPage> {
           QuickEntry(
             site: r.site.text.trim().isNotEmpty ? r.site.text : _hostOf(r.url.text),
             url: r.url.text,
-            purpose: r.purpose.text,
             username: r.user.text,
+            projects: collectProjects(r.projects),
           )
       ];
       final res = await widget.repo.quickAdd(email.text, entries);
@@ -116,7 +179,7 @@ class _QuickAddPageState extends State<QuickAddPage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${s.t('qa_saved')} (${used.length})')));
       Navigator.pop(context, true);
     } on FormatException catch (e) {
-      final k = {'email': 'qa_err_email', 'site': 'qa_err_site', 'url': 'qa_err_url'}[e.message] ?? 'qa_err_email';
+      final k = {'email': 'qa_err_email', 'site': 'qa_err_site', 'url': 'qa_err_url', 'project': 'qa_err_project'}[e.message] ?? 'qa_err_email';
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t(k))));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -163,8 +226,6 @@ class _QuickAddPageState extends State<QuickAddPage> {
                 const SizedBox(height: 8),
                 _field(rows[i].url, s.t('qa_url'), type: TextInputType.url),
                 const SizedBox(height: 8),
-                _field(rows[i].purpose, s.t('qa_purpose')),
-                const SizedBox(height: 8),
                 _field(rows[i].user, s.t('qa_user')),
                 const SizedBox(height: 8),
                 _field(rows[i].pw, s.t('qa_pw'),
@@ -172,6 +233,14 @@ class _QuickAddPageState extends State<QuickAddPage> {
                     suffix: IconButton(
                         icon: Icon(rows[i].showPw ? Icons.visibility_off : Icons.visibility),
                         onPressed: () => setState(() => rows[i].showPw = !rows[i].showPw))),
+                const Divider(height: 24),
+                Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(s.t('qa_projects'), style: Theme.of(context).textTheme.titleSmall)),
+                Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(s.t('qa_projects_note'), style: Theme.of(context).textTheme.bodySmall)),
+                ProjectRowsEditor(items: rows[i].projects),
               ]),
             ),
           ),
@@ -184,6 +253,59 @@ class _QuickAddPageState extends State<QuickAddPage> {
         FilledButton.icon(
             onPressed: busy ? null : _save, icon: const Icon(Icons.check), label: Text(s.t('save'))),
         const SizedBox(height: 40),
+      ]),
+    );
+  }
+}
+
+/// Add projects (name + own link) under a site that already exists.
+class AddProjectsPage extends StatefulWidget {
+  const AddProjectsPage({super.key, required this.repo, required this.accountId, required this.title});
+  final AtlasRepo repo;
+  final String accountId, title;
+  @override
+  State<AddProjectsPage> createState() => _AddProjectsPageState();
+}
+
+class _AddProjectsPageState extends State<AddProjectsPage> {
+  final items = <ProjPair>[ProjPair()];
+  bool busy = false;
+
+  @override
+  void dispose() {
+    for (final p in items) {
+      p.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = S.of(context);
+    final list = collectProjects(items);
+    if (list.isEmpty) return;
+    setState(() => busy = true);
+    try {
+      await widget.repo.addProjectsToAccount(widget.accountId, list);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${s.t('qa_saved')} (${list.length})')));
+      Navigator.pop(context, true);
+    } on FormatException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t(e.message == 'url' ? 'qa_err_url' : 'qa_err_project'))));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(s.t('qa_projects_note')),
+        ProjectRowsEditor(items: items),
+        const SizedBox(height: 16),
+        FilledButton.icon(onPressed: busy ? null : _save, icon: const Icon(Icons.check), label: Text(s.t('save'))),
       ]),
     );
   }

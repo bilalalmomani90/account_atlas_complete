@@ -4,9 +4,11 @@ import 'repositories.dart';
 
 /// A small reference to another record (id + text to show).
 class LinkRef {
-  LinkRef(this.id, this.label, [this.sub, this.url]);
+  LinkRef(this.id, this.label, [this.sub, this.url, this.children = const []]);
   final String id, label;
   final String? sub, url;
+  /// Nested items (e.g. the projects under a site).
+  final List<LinkRef> children;
 }
 
 /// One account with everything around it, for the organised lists:
@@ -39,16 +41,18 @@ class ProjectOverview {
 }
 
 List<LinkRef> _refs(Object? json) {
-  if (json is! String || json.isEmpty) return const [];
-  final v = jsonDecode(json);
+  final v = json is String ? (json.isEmpty ? null : jsonDecode(json)) : json;
   if (v is! List) return const [];
   return [
     for (final m in v)
       if (m is Map && m['id'] != null)
-        LinkRef(m['id'].toString(), (m['label'] ?? '').toString(),
-            m['sub']?.toString(), m['url']?.toString())
+        LinkRef(m['id'].toString(), (m['label'] ?? '').toString(), m['sub']?.toString(),
+            m['url']?.toString(), _refs(m['children']))
   ];
 }
+
+// First link stored on a project (its `links` column is a JSON list of {label, url}); NULL if none/invalid.
+const _projUrl = "CASE WHEN json_valid(pr.links) THEN json_extract(pr.links, '\$[0].url') END";
 
 extension OverviewQueries on AtlasRepo {
   Stream<List<AccountOverview>> watchAccountOverview() => db.customSelect(
@@ -57,7 +61,7 @@ extension OverviewQueries on AtlasRepo {
         "(SELECT json_group_array(json_object('id', e.id, 'label', e.address, 'sub', ae.role)) "
         ' FROM account_emails ae JOIN emails e ON e.id = ae.email_id '
         ' WHERE ae.account_id = a.id AND ae.deleted_at IS NULL AND e.deleted_at IS NULL) AS emails, '
-        "(SELECT json_group_array(json_object('id', pr.id, 'label', pr.name, 'sub', pa.role)) "
+        "(SELECT json_group_array(json_object('id', pr.id, 'label', pr.name, 'sub', pa.role, 'url', $_projUrl)) "
         ' FROM project_accounts pa JOIN projects pr ON pr.id = pa.project_id '
         ' WHERE pa.account_id = a.id AND pa.deleted_at IS NULL AND pr.deleted_at IS NULL) AS projects, '
         "(SELECT json_group_array(json_object('id', r.id, 'label', r.name, 'sub', r.type, 'url', r.url)) "
@@ -87,12 +91,15 @@ extension OverviewQueries on AtlasRepo {
 
   Stream<List<EmailOverview>> watchEmailOverview() => db.customSelect(
         'SELECT e.id, e.address, e.label, '
-        "(SELECT json_group_array(json_object('id', a.id, 'label', a.display_name, 'sub', p.name, 'url', a.profile_url)) "
+        "(SELECT json_group_array(json_object('id', a.id, 'label', a.display_name, 'sub', p.name, 'url', a.profile_url, "
+        "'children', json((SELECT json_group_array(json_object('id', pr.id, 'label', pr.name, 'url', $_projUrl)) "
+        ' FROM project_accounts pa JOIN projects pr ON pr.id = pa.project_id '
+        ' WHERE pa.account_id = a.id AND pa.deleted_at IS NULL AND pr.deleted_at IS NULL)))) '
         ' FROM account_emails ae JOIN accounts a ON a.id = ae.account_id '
         ' JOIN platforms p ON p.id = a.platform_id '
         ' WHERE ae.email_id = e.id AND ae.deleted_at IS NULL AND a.deleted_at IS NULL) AS accounts '
         'FROM emails e WHERE e.deleted_at IS NULL ORDER BY e.address_normalized',
-        readsFrom: {db.emails, db.accountEmails, db.accounts, db.platforms},
+        readsFrom: {db.emails, db.accountEmails, db.accounts, db.platforms, db.projectAccounts, db.projects},
       ).watch().map((rows) => [
             for (final r in rows)
               EmailOverview(

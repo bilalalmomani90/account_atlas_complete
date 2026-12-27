@@ -46,8 +46,15 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - name: flutter test (retries for the SQLite download glitch)
         working-directory: apps/atlas
+        run: |
+          n=0
+          until flutter test; do
+            n=$((n+1))
+            if [ "$n" -ge 3 ]; then exit 1; fi
+            echo "retry $n after 20 s"; sleep 20
+          done
       - name: Use the SAME debug signing key in every build (so a new APK UPDATES the installed app)
         run: |
           mkdir -p ~/.android

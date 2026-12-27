@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:atlas_core/atlas_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,142 @@ import 'detail.dart';
 import 'integrations_page.dart' show SecureSecretStore;
 import 'quick_add_page.dart';
 import 'strings.dart';
+
+/// Search field with a clear button. Calls [onChanged] on every keystroke (prefix matching narrows as you type).
+class SearchBox extends StatefulWidget {
+  const SearchBox({super.key, required this.hint, required this.onChanged, this.autofocus = false});
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final bool autofocus;
+  @override
+  State<SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<SearchBox> {
+  final _c = TextEditingController();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        child: TextField(
+          controller: _c,
+          autofocus: widget.autofocus,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: widget.hint,
+            border: const OutlineInputBorder(),
+            suffixIcon: _c.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _c.clear();
+                      widget.onChanged('');
+                      setState(() {});
+                    }),
+          ),
+          onChanged: (v) {
+            widget.onChanged(v);
+            setState(() {});
+          },
+        ),
+      );
+}
+
+class _Hit {
+  _Hit(this.type, this.id, this.title, this.sub, this.icon, this.fields);
+  final String type, id, title;
+  final String? sub;
+  final IconData icon;
+  final List<String> fields;
+}
+
+/// Search over emails, sites (accounts) and projects together. Shows [rest] while the box is empty,
+/// and the matches (best first) as soon as you type: first letters, Arabic or English.
+class GlobalSearch extends StatefulWidget {
+  const GlobalSearch({super.key, required this.repo, required this.rest});
+  final AtlasRepo repo;
+  final Widget rest;
+  @override
+  State<GlobalSearch> createState() => _GlobalSearchState();
+}
+
+class _GlobalSearchState extends State<GlobalSearch> {
+  final _subs = <StreamSubscription<Object?>>[];
+  List<EmailOverview> emails = [];
+  List<AccountOverview> accounts = [];
+  List<ProjectOverview> projects = [];
+  String q = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _subs.add(widget.repo.watchEmailOverview().listen((v) => setState(() => emails = v)));
+    _subs.add(widget.repo.watchAccountOverview().listen((v) => setState(() => accounts = v)));
+    _subs.add(widget.repo.watchProjectOverview().listen((v) => setState(() => projects = v)));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  List<_Hit> _hits() {
+    final all = <_Hit>[
+      for (final e in emails)
+        _Hit('email', e.id, e.address, '${e.accounts.length} · ${e.accounts.map((a) => a.sub).whereType<String>().toSet().join('، ')}', Icons.email, [
+          e.address,
+          if (e.label != null) e.label!,
+          for (final a in e.accounts) ...[a.sub ?? '', a.label, for (final p in a.children) p.label],
+        ]),
+      for (final a in accounts)
+        _Hit('account', a.id, '${a.platform} · ${a.name}', a.emails.map((x) => x.label).join('، '), Icons.person, [
+          a.name,
+          a.platform,
+          if (a.username != null) a.username!,
+          for (final e in a.emails) e.label,
+          for (final p in a.projects) p.label,
+        ]),
+      for (final p in projects)
+        _Hit('project', p.id, p.name, p.accounts.map((a) => '${a.sub} · ${a.label}').join('، '), Icons.folder, [
+          p.name,
+          for (final a in p.accounts) ...[a.sub ?? '', a.label],
+        ]),
+    ];
+    return searchFilter(q, all, (h) => h.fields).take(60).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final searching = q.trim().isNotEmpty;
+    final hits = searching ? _hits() : const <_Hit>[];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SearchBox(hint: s.t('search_all_hint'), onChanged: (v) => setState(() => q = v)),
+      if (!searching)
+        widget.rest
+      else if (hits.isEmpty)
+        Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(s.t('noResults'))))
+      else
+        for (final h in hits)
+          ListTile(
+            leading: Icon(h.icon),
+            title: Text(h.title),
+            subtitle: (h.sub ?? '').isEmpty ? null : Text(h.sub!, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => openEntity(context, widget.repo, h.type, h.id),
+          ),
+    ]);
+  }
+}
 
 Future<void> openWeb(BuildContext c, String? raw) async {
   final s = S.of(c);
@@ -87,29 +224,48 @@ class AccountCard extends StatelessWidget {
   }
 }
 
-/// Accounts grouped by platform, each group collapsible with a count.
-class AccountsPage extends StatelessWidget {
+/// Accounts grouped by platform, each group collapsible with a count; search by first letters.
+class AccountsPage extends StatefulWidget {
   const AccountsPage({super.key, required this.repo});
   final AtlasRepo repo;
   @override
+  State<AccountsPage> createState() => _AccountsPageState();
+}
+
+class _AccountsPageState extends State<AccountsPage> {
+  String q = '';
+
+  @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final repo = widget.repo;
     return StreamBuilder<List<AccountOverview>>(
       stream: repo.watchAccountOverview(),
       builder: (c, snap) {
         final all = snap.data ?? <AccountOverview>[];
         if (all.isEmpty) return Center(child: Text(s.t('empty')));
+        final shown = searchFilter(q, all, (a) => [
+              a.name,
+              a.platform,
+              if (a.username != null) a.username!,
+              if (a.identityName != null) a.identityName!,
+              for (final e in a.emails) e.label,
+              for (final p in a.projects) p.label,
+            ]);
         final groups = <String, List<AccountOverview>>{};
-        for (final a in all) {
+        for (final a in shown) {
           groups.putIfAbsent(a.platform, () => []).add(a);
         }
+        final searching = q.trim().isNotEmpty;
         return ListView(children: [
+          SearchBox(hint: s.t('qa_search'), onChanged: (v) => setState(() => q = v)),
+          if (shown.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(s.t('noResults')))),
           for (final e in groups.entries)
             Card(
               margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
               child: ExpansionTile(
-                key: PageStorageKey('plat_${e.key}'),
-                initiallyExpanded: groups.length <= 3,
+                key: ValueKey('plat_${e.key}_$searching'),
+                initiallyExpanded: searching || groups.length <= 3,
                 leading: const Icon(Icons.public),
                 title: Text(e.key, style: Theme.of(c).textTheme.titleMedium),
                 subtitle: Text('${e.value.length} ${s.t('ov_accounts_n')}'),
@@ -134,12 +290,6 @@ class EmailsPage extends StatefulWidget {
 class _EmailsPageState extends State<EmailsPage> {
   String q = '';
 
-  bool _match(EmailOverview e) {
-    if (q.isEmpty) return true;
-    final hay = [e.address, for (final a in e.accounts) '${a.sub} ${a.label} ${a.url ?? ''}'].join(' ').toLowerCase();
-    return q.split(RegExp(r'\s+')).every(hay.contains);
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -149,15 +299,13 @@ class _EmailsPageState extends State<EmailsPage> {
       builder: (c, snap) {
         final all = snap.data ?? <EmailOverview>[];
         if (all.isEmpty) return Center(child: Text(s.t('empty')));
-        final shown = all.where(_match).toList();
+        final shown = searchFilter(q, all, (e) => [
+              e.address,
+              if (e.label != null) e.label!,
+              for (final a in e.accounts) ...[a.sub ?? '', a.label, for (final p in a.children) p.label],
+            ]);
         return ListView(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: TextField(
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('qa_search'), border: const OutlineInputBorder()),
-              onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
-            ),
-          ),
+          SearchBox(hint: s.t('qa_search'), onChanged: (v) => setState(() => q = v)),
           for (final e in shown)
             Card(
               margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -304,19 +452,35 @@ class _SiteRowState extends State<_SiteRow> {
 }
 
 /// Projects: main = the account (platform › name), sub = hosting/database/etc. with addresses.
-class ProjectsPage extends StatelessWidget {
+class ProjectsPage extends StatefulWidget {
   const ProjectsPage({super.key, required this.repo});
   final AtlasRepo repo;
   @override
+  State<ProjectsPage> createState() => _ProjectsPageState();
+}
+
+class _ProjectsPageState extends State<ProjectsPage> {
+  String q = '';
+
+  @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final repo = widget.repo;
     return StreamBuilder<List<ProjectOverview>>(
       stream: repo.watchProjectOverview(),
       builder: (c, snap) {
         final all = snap.data ?? <ProjectOverview>[];
         if (all.isEmpty) return Center(child: Text(s.t('empty')));
+        final shown = searchFilter(q, all, (p) => [
+              p.name,
+              p.status,
+              for (final a in p.accounts) ...[a.sub ?? '', a.label],
+              for (final r in p.resources) r.label,
+            ]);
         return ListView(children: [
-          for (final p in all)
+          SearchBox(hint: s.t('qa_search'), onChanged: (v) => setState(() => q = v)),
+          if (shown.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(s.t('noResults')))),
+          for (final p in shown)
             Card(
               margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: InkWell(

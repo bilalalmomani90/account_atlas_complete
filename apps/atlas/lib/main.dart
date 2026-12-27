@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'integrations_page.dart';
+import 'home_page.dart';
 import 'pages.dart';
 import 'security.dart';
 import 'strings.dart';
@@ -52,7 +53,7 @@ class _AtlasAppState extends State<AtlasApp> {
         theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
         darkTheme: ThemeData(
             colorSchemeSeed: Colors.indigo, brightness: Brightness.dark, useMaterial3: true),
-        home: LockGate(child: Shell(
+        home: LockGate(child: HomePage(
           repo: AtlasRepo(widget.db),
           integrations: integrations,
           onTheme: () => setState(() =>

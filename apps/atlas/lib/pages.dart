@@ -18,7 +18,9 @@ import 'sync_page.dart';
 const resourceTypes = ['database', 'hosting', 'domain', 'storage', 'api', 'subscription', 'custom'];
 
 class Shell extends StatefulWidget {
-  const Shell({super.key, required this.repo, required this.integrations, required this.onTheme, required this.onLang});
+  const Shell({super.key, required this.repo, required this.integrations, required this.onTheme, required this.onLang, this.initial = 0, this.pushed = false});
+  final int initial;
+  final bool pushed; // opened from the home page: no side menu, just a back arrow
   final AtlasRepo repo;
   final IntegrationService integrations;
   final VoidCallback onTheme, onLang;
@@ -27,7 +29,8 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int index = 0;
+  late int index = widget.initial;
+  bool get _wide => !widget.pushed && MediaQuery.of(context).size.width >= 800;
   static const _keys = ['dashboard', 'platforms', 'accounts', 'emails', 'identities',
     'projects', 'resources', 'search', 'graph', 'activity', 'data', 'integrations', 'syncNav', 'security', 'audit'];
   static const _icons = [Icons.dashboard, Icons.public, Icons.person, Icons.email, Icons.badge,
@@ -101,7 +104,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final wide = MediaQuery.of(context).size.width >= 800;
+    final wide = _wide;
     final nav = [for (var i = 0; i < _keys.length; i++) (s.t(_keys[i]), _icons[i])];
     return Scaffold(
       appBar: AppBar(title: Text(s.t(_keys[index])), actions: [
@@ -109,7 +112,7 @@ class _ShellState extends State<Shell> {
         TextButton(onPressed: widget.onLang, child: Text(s.t('lang'))),
         TextButton.icon(onPressed: widget.onTheme, icon: const Icon(Icons.brightness_6), label: Text(s.t('theme'))),
       ]),
-      drawer: wide ? null : Drawer(child: ListView(children: [
+      drawer: (wide || widget.pushed) ? null : Drawer(child: ListView(children: [
         for (var i = 0; i < nav.length; i++)
           ListTile(leading: Icon(nav[i].$2), title: Text(nav[i].$1), selected: i == index,
               onTap: () { setState(() => index = i); Navigator.pop(context); }),

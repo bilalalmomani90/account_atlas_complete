@@ -18,6 +18,8 @@ dependencies:
   url_launcher: ^6.3.0  # TODO(verify): version; opens links in the system browser
   qr_flutter: ^4.1.0  # TODO(verify): version; draws the pairing QR
   mobile_scanner: ^6.0.0  # TODO(verify): version; scans the QR on Android (no Windows support)
+  archive: '>=3.6.1 <5.0.0'  # TODO(verify): reads .zip files in memory (smart import)
+  syncfusion_flutter_pdf: '>=27.1.48 <60.0.0'  # TODO(verify): reads text from PDF files; Syncfusion Community License (free for personal use)
   flutter_secure_storage: ^9.2.0  # TODO(verify): Windows backend + current version
 dev_dependencies:
   flutter_test:

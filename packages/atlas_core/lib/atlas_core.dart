@@ -4,6 +4,8 @@ export 'src/repositories.dart';
 export 'src/phase2.dart';
 export 'src/overview.dart';
 export 'src/quick_add.dart';
+export 'src/search_text.dart';
+export 'src/smart_import.dart';
 export 'src/graph.dart';
 export 'src/csv.dart';
 export 'src/exporter.dart';
